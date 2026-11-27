@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.hospital.medical.sensitive.Sensitive;
+import com.hospital.medical.sensitive.SensitiveType;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import lombok.Getter;
@@ -45,6 +47,7 @@ public class Prescription implements Serializable {
     /**
      * 临床诊断
      */
+    @Sensitive(SensitiveType.MEDICAL)
     @TableField("diagnosis")
     private String diagnosis;
 

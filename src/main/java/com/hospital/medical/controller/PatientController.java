@@ -5,6 +5,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hospital.medical.common.Result;
 import com.hospital.medical.common.ValidGroups;
 import com.hospital.medical.entity.Patient;
+import com.hospital.medical.exception.BizException;
+import com.hospital.medical.security.LoginUser;
+import com.hospital.medical.security.RequireRole;
+import com.hospital.medical.security.Role;
+import com.hospital.medical.security.UserContext;
 import com.hospital.medical.service.PatientService;
 import jakarta.annotation.Resource;
 import java.time.LocalDateTime;
@@ -38,8 +43,9 @@ public class PatientController {
     @Resource
     private JdbcTemplate jdbcTemplate;
 
-    /** 分页查询，支持姓名模糊、病历号模糊、手机号精确、性别过滤 */
+    /** 分页查询，支持姓名模糊、病历号模糊、手机号精确、性别过滤；患者与管理员均可使用 */
     @GetMapping("/page")
+    @RequireRole({Role.ADMIN, Role.DOCTOR})
     public Result<Page<Patient>> page(@RequestParam(defaultValue = "1") long pageNum,
                                       @RequestParam(defaultValue = "5") long pageSize,
                                       @RequestParam(required = false) String name,
@@ -56,15 +62,17 @@ public class PatientController {
         return Result.ok(patientService.page(page, wrapper));
     }
 
-    /** 查询全部，供接口联调与实验一说明延续 */
+    /** 查询全部，仅供医生与管理员调阅 */
     @GetMapping("/list")
+    @RequireRole({Role.ADMIN, Role.DOCTOR})
     public Result<List<Patient>> list() {
         return Result.ok(patientService.list(
                 new LambdaQueryWrapper<Patient>().orderByAsc(Patient::getId)));
     }
 
-    /** 数据库连通性自检：返回数据库版本、当前库名与患者表记录数 */
+    /** 数据库连通性自检：返回数据库版本、当前库名与患者表记录数；仅管理员可用 */
     @GetMapping("/db-check")
+    @RequireRole(Role.ADMIN)
     public Result<Map<String, Object>> dbCheck() {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("database", jdbcTemplate.queryForObject("SELECT VERSION()", String.class)
@@ -73,9 +81,14 @@ public class PatientController {
         return Result.ok(data);
     }
 
-    /** 按主键查询单条 */
+    /** 按主键查询单条；患者角色只能查询本人，访问他人档案直接 403 */
     @GetMapping("/{id}")
+    @RequireRole({Role.ADMIN, Role.DOCTOR, Role.PATIENT})
     public Result<Patient> getById(@PathVariable Long id) {
+        LoginUser user = UserContext.get();
+        if (user.getRole() == Role.PATIENT && !user.isPatient(id)) {
+            throw new BizException(403, "无权访问其他患者的医疗数据");
+        }
         Patient patient = patientService.getById(id);
         if (patient == null) {
             return Result.fail(404, "患者不存在");
@@ -83,8 +96,21 @@ public class PatientController {
         return Result.ok(patient);
     }
 
-    /** 新增患者，字段格式由实体上的校验注解把关 */
+    /** 患者查看本人档案：患者主键取自令牌，不接受前端传参，从源头杜绝越权查询 */
+    @GetMapping("/me")
+    @RequireRole(Role.PATIENT)
+    public Result<Patient> me() {
+        LoginUser user = UserContext.get();
+        Patient patient = patientService.getById(user.getRefId());
+        if (patient == null) {
+            return Result.fail(404, "患者档案不存在");
+        }
+        return Result.ok(patient);
+    }
+
+    /** 新增患者，字段格式由实体上的校验注解把关；仅管理员建档 */
     @PostMapping
+    @RequireRole(Role.ADMIN)
     public Result<Patient> add(@Validated(ValidGroups.Create.class) @RequestBody Patient patient) {
         if (patient.getCreateTime() == null) {
             patient.setCreateTime(LocalDateTime.now());
@@ -99,6 +125,7 @@ public class PatientController {
 
     /** 修改患者，未传的字段保持不变，仅校验已提交的字段格式 */
     @PutMapping("/{id}")
+    @RequireRole(Role.ADMIN)
     public Result<Patient> update(@PathVariable Long id,
                                   @Validated(ValidGroups.Update.class) @RequestBody Patient patient) {
         if (patientService.getById(id) == null) {
@@ -111,6 +138,7 @@ public class PatientController {
 
     /** 删除患者 */
     @DeleteMapping("/{id}")
+    @RequireRole(Role.ADMIN)
     public Result<Void> delete(@PathVariable Long id) {
         if (!patientService.removeById(id)) {
             return Result.fail(404, "患者不存在或已删除");

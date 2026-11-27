@@ -4,6 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.hospital.medical.common.Result;
 import com.hospital.medical.entity.DoctorSchedule;
 import com.hospital.medical.entity.Medicine;
+import com.hospital.medical.exception.BizException;
+import com.hospital.medical.security.LoginUser;
+import com.hospital.medical.security.RequireRole;
+import com.hospital.medical.security.Role;
+import com.hospital.medical.security.UserContext;
 import com.hospital.medical.service.MedicineService;
 import com.hospital.medical.service.ScheduleService;
 import com.hospital.medical.service.biz.VisitBizService;
@@ -49,20 +54,31 @@ public class BookingController {
                 new LambdaQueryWrapper<Medicine>().orderByAsc(Medicine::getId)));
     }
 
-    /** 仅挂号：校验排班、重复挂号与号源 */
+    /** 仅挂号：校验排班、重复挂号与号源；患者只能为本人挂号 */
     @PostMapping("/register")
+    @RequireRole({Role.ADMIN, Role.DOCTOR, Role.PATIENT})
     public Result<VisitResult> register(@RequestBody VisitRequest request) {
+        LoginUser user = UserContext.get();
+        if (user.getRole() == Role.PATIENT) {
+            if (request.getPatientId() == null) {
+                request.setPatientId(user.getRefId());
+            } else if (!user.isPatient(request.getPatientId())) {
+                throw new BizException(403, "只能为本人挂号，患者编号由登录身份确定");
+            }
+        }
         return Result.ok("挂号成功", visitBizService.registerOnly(request));
     }
 
-    /** 挂号 + 开方 + 扣库存：同一事务 */
+    /** 挂号 + 开方 + 扣库存：同一事务；开方属于医生诊疗行为 */
     @PostMapping("/visit")
+    @RequireRole({Role.ADMIN, Role.DOCTOR})
     public Result<VisitResult> visit(@RequestBody VisitRequest request) {
         return Result.ok("挂号与处方生成成功", visitBizService.registerWithPrescription(request));
     }
 
     /** 事务回滚演示：完整流程走完后人为抛异常 */
     @PostMapping("/rollback-demo")
+    @RequireRole({Role.ADMIN, Role.DOCTOR})
     public Result<VisitResult> rollbackDemo(@RequestBody VisitRequest request) {
         return Result.ok(visitBizService.simulateRollback(request));
     }

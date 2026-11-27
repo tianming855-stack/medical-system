@@ -6,6 +6,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hospital.medical.common.Result;
 import com.hospital.medical.entity.Registration;
 import com.hospital.medical.mapper.RegistrationMapper;
+import com.hospital.medical.security.LoginUser;
+import com.hospital.medical.security.RequireRole;
+import com.hospital.medical.security.Role;
+import com.hospital.medical.security.UserContext;
 import com.hospital.medical.service.RegistrationService;
 import com.hospital.medical.vo.RegistrationDetail;
 import jakarta.annotation.Resource;
@@ -34,8 +38,9 @@ public class RegistrationController {
     @Resource
     private RegistrationMapper registrationMapper;
 
-    /** 挂号详情分页，支持患者姓名模糊、科室、状态过滤 */
+    /** 挂号详情分页，支持患者姓名模糊、科室、状态过滤；医生与管理员可查 */
     @GetMapping("/page-detail")
+    @RequireRole({Role.ADMIN, Role.DOCTOR})
     public Result<IPage<RegistrationDetail>> pageDetail(
             @RequestParam(defaultValue = "1") long pageNum,
             @RequestParam(defaultValue = "5") long pageSize,
@@ -47,6 +52,7 @@ public class RegistrationController {
     }
 
     @GetMapping("/page")
+    @RequireRole({Role.ADMIN, Role.DOCTOR})
     public Result<Page<Registration>> page(@RequestParam(defaultValue = "1") long pageNum,
                                            @RequestParam(defaultValue = "5") long pageSize,
                                            @RequestParam(required = false) Long patientId,
@@ -60,12 +66,24 @@ public class RegistrationController {
     }
 
     @GetMapping("/list")
+    @RequireRole(Role.ADMIN)
     public Result<List<Registration>> list() {
         return Result.ok(registrationService.list(
                 new LambdaQueryWrapper<Registration>().orderByDesc(Registration::getRegTime)));
     }
 
+    /** 患者查看本人挂号记录：患者主键取自令牌，不能传参查看他人 */
+    @GetMapping("/me")
+    @RequireRole(Role.PATIENT)
+    public Result<List<Registration>> myRegistrations() {
+        LoginUser user = UserContext.get();
+        return Result.ok(registrationService.list(new LambdaQueryWrapper<Registration>()
+                .eq(Registration::getPatientId, user.getRefId())
+                .orderByDesc(Registration::getRegTime)));
+    }
+
     @PostMapping
+    @RequireRole(Role.ADMIN)
     public Result<Registration> add(@RequestBody Registration registration) {
         if (registration.getCreatedTime() == null) {
             registration.setCreatedTime(LocalDateTime.now());
@@ -76,6 +94,7 @@ public class RegistrationController {
     }
 
     @PutMapping("/{id}")
+    @RequireRole(Role.ADMIN)
     public Result<Registration> update(@PathVariable Long id, @RequestBody Registration registration) {
         if (registrationService.getById(id) == null) {
             return Result.fail(404, "挂号记录不存在");
@@ -86,6 +105,7 @@ public class RegistrationController {
     }
 
     @DeleteMapping("/{id}")
+    @RequireRole(Role.ADMIN)
     public Result<Void> delete(@PathVariable Long id) {
         if (!registrationService.removeById(id)) {
             return Result.fail(404, "挂号记录不存在或已删除");

@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.hospital.medical.common.ValidGroups;
+import com.hospital.medical.sensitive.Sensitive;
+import com.hospital.medical.sensitive.SensitiveType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -51,6 +53,7 @@ public class Patient implements Serializable {
     @NotBlank(message = "姓名不能为空", groups = ValidGroups.Create.class)
     @Size(max = 30, message = "姓名长度不能超过 30 个字符",
           groups = {ValidGroups.Create.class, ValidGroups.Update.class})
+    @Sensitive(SensitiveType.NAME)
     @TableField("name")
     private String name;
 
@@ -73,6 +76,7 @@ public class Patient implements Serializable {
     @NotBlank(message = "手机号不能为空", groups = ValidGroups.Create.class)
     @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确，应为 11 位大陆手机号",
              groups = {ValidGroups.Create.class, ValidGroups.Update.class})
+    @Sensitive(SensitiveType.PHONE)
     @TableField("phone")
     private String phone;
 
@@ -81,6 +85,7 @@ public class Patient implements Serializable {
      */
     @Pattern(regexp = "^(\\d{17}[\\dXx])?$", message = "身份证号格式不正确，应为 18 位且末位可为 X",
              groups = {ValidGroups.Create.class, ValidGroups.Update.class})
+    @Sensitive(SensitiveType.ID_CARD)
     @TableField("id_card")
     private String idCard;
 
@@ -89,6 +94,7 @@ public class Patient implements Serializable {
      */
     @Size(max = 200, message = "联系地址长度不能超过 200 个字符",
           groups = {ValidGroups.Create.class, ValidGroups.Update.class})
+    @Sensitive(SensitiveType.ADDRESS)
     @TableField("address")
     private String address;
 

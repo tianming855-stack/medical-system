@@ -30,6 +30,13 @@ management:
       exposure:
         include: health,info
 
+# 实验四：JWT 认证配置。密钥不少于 32 字节，生产环境改由环境变量注入
+jwt:
+  secret: medical-system-hs256-secret-key-2026-tianming-0001
+  expire-minutes: 30
+  header: Authorization
+  prefix: "Bearer "
+
 logging:
   level:
     com.hospital.medical: debug

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>医疗系统 · 安全认证演示</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; font-family: "Microsoft YaHei", system-ui, sans-serif;
+            background: linear-gradient(135deg, #eef4ff 0%, #f7fbf8 100%); color: #22303c;
+        }
+        .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 48px; }
+        h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: 1px; }
+        .sub { color: #6b7a8a; font-size: 13px; margin-bottom: 20px; }
+        .grid { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+        .card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 6px 22px rgba(30, 60, 100, .08); }
+        .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+        .tab { flex: 1; text-align: center; padding: 8px 0; border-radius: 8px; cursor: pointer;
+            border: 1px solid #d7e2ef; font-size: 13px; color: #52606d; transition: .2s; }
+        .tab.on { background: #2f6fed; border-color: #2f6fed; color: #fff; font-weight: 600; }
+        label { display: block; font-size: 12px; color: #78838f; margin: 10px 0 4px; }
+        input { width: 100%; padding: 9px 11px; border: 1px solid #d7e2ef; border-radius: 8px; font-size: 13px; }
+        input:focus { outline: none; border-color: #2f6fed; box-shadow: 0 0 0 3px rgba(47, 111, 237, .12); }
+        .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+        button { padding: 9px 0; border: none; border-radius: 8px; font-size: 13px; cursor: pointer; transition: .2s; }
+        button:hover { filter: brightness(1.06); }
+        .primary { background: #2f6fed; color: #fff; }
+        .ghost { background: #eef3fb; color: #33507a; }
+        .danger { background: #fdecec; color: #b93b3b; }
+        .ok { background: #e9f7ef; color: #1c7a44; }
+        .status { margin-top: 14px; font-size: 12px; color: #6b7a8a; line-height: 1.8; word-break: break-all; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; background: #eef3fb; color: #2f6fed; }
+        pre { margin: 0; padding: 14px; background: #0f1b2a; color: #d5e4f3; border-radius: 10px;
+            font-size: 12px; line-height: 1.7; overflow: auto; max-height: 560px; min-height: 260px; white-space: pre-wrap; }
+        .hint { font-size: 12px; color: #8a96a3; margin-top: 10px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>医疗系统 · 安全认证模块演示</h1>
+    <div class="sub">JWT 签发与校验 · 三角色 RBAC 权限隔离 · 敏感字段脱敏</div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="tabs">
+                <div class="tab on" data-role="PATIENT">患者</div>
+                <div class="tab" data-role="DOCTOR">医生</div>
+                <div class="tab" data-role="ADMIN">管理员</div>
+            </div>
+            <label>登录账号</label>
+            <input id="username" value="patient01">
+            <label>登录密码</label>
+            <input id="password" value="123456" type="password">
+            <div class="btns">
+                <button class="primary" onclick="login()">登录获取令牌</button>
+                <button class="ghost" onclick="logout()">退出注销</button>
+            </div>
+            <div class="btns">
+                <button class="ok" onclick="call('/api/v1/patient/me')">我的档案</button>
+                <button class="ghost" onclick="call('/api/v1/patient/list')">患者列表</button>
+            </div>
+            <div class="btns">
+                <button class="danger" onclick="call('/api/v1/patient/2')">查他人档案</button>
+                <button class="danger" onclick="call('/api/v1/patient/db-check')">库自检(管理员)</button>
+            </div>
+            <div class="status" id="status">未登录</div>
+            <div class="hint">患者只能看本人数据；医生可查患者列表但不能改；管理员可看原文。</div>
+        </div>
+
+        <div class="card">
+            <pre id="out">等待操作……</pre>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentRole = 'PATIENT';
+    const accounts = {
+        PATIENT: { u: 'patient01', p: '123456' },
+        DOCTOR: { u: 'doctor01', p: '123456' },
+        ADMIN: { u: 'admin', p: 'admin123' }
+    };
+
+    document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+        t.classList.add('on');
+        currentRole = t.dataset.role;
+        document.getElementById('username').value = accounts[currentRole].u;
+        document.getElementById('password').value = accounts[currentRole].p;
+    });
+
+    function token() { return localStorage.getItem('token'); }
+
+    function show(text) { document.getElementById('out').textContent = text; }
+
+    async function login() {
+        const body = {
+            username: document.getElementById('username').value,
+            password: document.getElementById('password').value,
+            role: currentRole
+        };
+        const res = await fetch('/api/v1/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        const json = await res.json();
+        if (json.code === 200) {
+            localStorage.setItem('token', json.data.token);
+            document.getElementById('status').innerHTML =
+                '已登录：<span class="badge">' + json.data.roleLabel + '</span> ' +
+                json.data.realName + '（' + json.data.username + '）<br>有效期 ' +
+                (json.data.expiresIn / 60) + ' 分钟，令牌前 40 位：' +
+                json.data.token.slice(0, 40) + '…';
+        } else {
+            document.getElementById('status').textContent = '登录失败：' + json.message;
+        }
+        show(JSON.stringify(json, null, 2));
+    }
+
+    async function logout() {
+        const res = await fetch('/api/v1/auth/logout', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + (token() || '') }
+        });
+        const json = await res.json();
+        show(JSON.stringify(json, null, 2));
+        localStorage.removeItem('token');
+        document.getElementById('status').textContent = '已退出，令牌已加入黑名单';
+    }
+
+    async function call(url) {
+        const res = await fetch(url, {
+            headers: { 'Authorization': 'Bearer ' + (token() || '') }
+        });
+        const json = await res.json();
+        show('GET ' + url + '  →  HTTP ' + res.status + '\n\n' + JSON.stringify(json, null, 2));
+    }
+</script>
+</body>
+</html>

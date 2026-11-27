@@ -1,5 +1,7 @@
 package com.hospital.medical.vo;
 
+import com.hospital.medical.sensitive.Sensitive;
+import com.hospital.medical.sensitive.SensitiveType;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -15,7 +17,9 @@ public class RegistrationDetail {
     private Byte regType;
     private BigDecimal chargeAmount;
     private Byte status;
+    @Sensitive(SensitiveType.NAME)
     private String patientName;
+    @Sensitive(SensitiveType.PHONE)
     private String patientPhone;
     private String doctorName;
     private String doctorTitle;
