@@ -7,9 +7,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.stereotype.Service;
 
 /**
- * <p>
- * 挂号记录表 服务实现类
- * </p>
+ * 挂号记录服务实现。
  *
  * @author 田明
  * @since 2026-11-13
@@ -17,4 +15,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class RegistrationServiceImpl extends ServiceImpl<RegistrationMapper, Registration> implements RegistrationService {
 
+    @Override
+    public int countActiveBySchedule(Long patientId, Long scheduleId) {
+        return baseMapper.countActiveBySchedule(patientId, scheduleId);
+    }
 }
