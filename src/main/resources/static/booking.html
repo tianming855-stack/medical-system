@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>在线挂号 · 医疗系统</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Microsoft YaHei", system-ui, sans-serif; background: #f4f6fa; color: #1f2937; }
+    .wrap { max-width: 880px; margin: 32px auto; padding: 0 16px 40px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    .sub { color: #6b7280; font-size: 13px; margin-bottom: 20px; }
+    .card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 16px; }
+    .card h2 { font-size: 15px; margin: 0 0 14px; color: #111827; border-left: 3px solid #2563eb; padding-left: 8px; }
+    .row { display: flex; gap: 14px; flex-wrap: wrap; }
+    .field { flex: 1 1 180px; display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 13px; color: #4b5563; }
+    select, input { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; background: #fff; }
+    .line-item { display: flex; gap: 10px; align-items: end; margin-bottom: 10px; }
+    .line-item select { flex: 2; }
+    .line-item input { flex: 1; min-width: 70px; }
+    button { cursor: pointer; border: 0; border-radius: 6px; padding: 9px 18px; font-size: 14px; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-ghost { background: #eef2ff; color: #3730a3; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; }
+    .actions { display: flex; gap: 10px; margin-top: 16px; }
+    .msg { margin-top: 16px; padding: 14px 16px; border-radius: 8px; font-size: 14px; line-height: 1.7; display: none; }
+    .msg.ok { display: block; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .msg.err { display: block; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .msg .title { font-weight: 700; margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #eef0f4; text-align: left; }
+    th { color: #6b7280; font-weight: 600; background: #fafbfd; }
+    .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+    .tag-green { background: #ecfdf5; color: #047857; }
+    .tag-red { background: #fef2f2; color: #b91c1c; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>在线挂号</h1>
+  <p class="sub">挂号 · 开方 · 扣库存 由同一个事务保证一致性，异常统一以友好提示返回</p>
+
+  <div class="card">
+    <h2>1. 选择医生与排班</h2>
+    <div class="row">
+      <div class="field">
+        <label>医生</label>
+        <select id="doctor"></select>
+      </div>
+      <div class="field">
+        <label>就诊日期</label>
+        <input id="date" type="date">
+      </div>
+      <div class="field">
+        <label>时段</label>
+        <select id="period">
+          <option value="1">上午</option>
+          <option value="2">下午</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>患者</label>
+        <select id="patient"></select>
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <table id="scheduleTable">
+        <thead><tr><th>日期</th><th>时段</th><th>放号</th><th>剩余</th><th>状态</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. 处方明细</h2>
+    <div id="lines"></div>
+    <button class="btn-ghost" id="addLine" style="margin-top:6px">+ 添加一条药品</button>
+    <div class="row" style="margin-top:14px">
+      <div class="field">
+        <label>临床诊断</label>
+        <input id="diagnosis" placeholder="例如：急性上呼吸道感染" value="急性上呼吸道感染">
+      </div>
+      <div class="field">
+        <label>医嘱</label>
+        <input id="advice" placeholder="例如：多饮水，按时服药" value="多饮水，按时服药，三日后复诊">
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn-primary" id="btnVisit">挂号并开方（扣库存）</button>
+      <button class="btn-ghost" id="btnRegister">仅挂号</button>
+      <button class="btn-danger" id="btnRollback">模拟异常验证回滚</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>药品库存</h2>
+    <table id="medicineTable">
+      <thead><tr><th>编码</th><th>名称</th><th>规格</th><th>单价</th><th>库存</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const API = '/api/v1';
+const doctors = [
+  { id: 1, name: '张明远（内科·主任医师）' },
+  { id: 2, name: '李慧（内科·副主任医师）' },
+  { id: 3, name: '王建国（外科·主任医师）' },
+  { id: 4, name: '陈晓燕（儿科·主治医师）' },
+  { id: 5, name: '周涛（急诊科·医师）' }
+];
+const patients = [
+  { id: 1, name: '张三' }, { id: 2, name: '李四' }, { id: 3, name: '王芳' },
+  { id: 4, name: '赵强' }, { id: 5, name: '孙丽' }, { id: 6, name: '刘洋' }
+];
+let medicines = [];
+
+function fill(sel, list, key, label) {
+  sel.innerHTML = list.map(x => `<option value="${x[key]}">${x[label]}</option>`).join('');
+}
+fill(document.getElementById('doctor'), doctors, 'id', 'name');
+fill(document.getElementById('patient'), patients, 'id', 'name');
+document.getElementById('date').value = '2026-11-27';
+
+function addLine() {
+  const box = document.getElementById('lines');
+  const div = document.createElement('div');
+  div.className = 'line-item';
+  div.innerHTML = `
+    <select class="med">${medicines.map(m => `<option value="${m.id}">${m.name}（库存 ${m.stock}）</option>`).join('')}</select>
+    <input class="qty" type="number" min="1" value="2" placeholder="数量">
+    <button class="btn-ghost" onclick="this.parentNode.remove()">删除</button>`;
+  box.appendChild(div);
+}
+
+function loadMedicines() {
+  fetch(API + '/booking/medicines').then(r => r.json()).then(res => {
+    medicines = res.data || [];
+    document.querySelector('#medicineTable tbody').innerHTML = medicines.map(m =>
+      `<tr><td>${m.medicineNo}</td><td>${m.name}</td><td>${m.spec || ''}</td>
+       <td>￥${m.unitPrice}</td>
+       <td><span class="tag ${m.stock <= m.safetyStock ? 'tag-red' : 'tag-green'}">${m.stock}</span></td></tr>`).join('');
+    document.getElementById('lines').innerHTML = '';
+    addLine();
+  });
+}
+
+function loadSchedules() {
+  const doctorId = document.getElementById('doctor').value;
+  const date = document.getElementById('date').value;
+  fetch(`${API}/booking/schedules?doctorId=${doctorId}&workDate=${date}`)
+    .then(r => r.json()).then(res => {
+      const list = res.data || [];
+      document.querySelector('#scheduleTable tbody').innerHTML = list.length
+        ? list.map(s => `<tr><td>${s.workDate}</td><td>${s.period === 1 ? '上午' : '下午'}</td>
+            <td>${s.totalSource}</td>
+            <td><span class="tag ${s.availableSource === 0 ? 'tag-red' : 'tag-green'}">${s.availableSource}</span></td>
+            <td>${s.status === 1 ? '可预约' : '停诊'}</td></tr>`).join('')
+        : '<tr><td colspan="5">该医生当日无排班</td></tr>';
+      if (list.length) {
+        document.getElementById('period').value = String(list[0].period);
+      }
+    });
+}
+
+function showMsg(ok, text) {
+  const box = document.getElementById('msg');
+  box.className = 'msg ' + (ok ? 'ok' : 'err');
+  box.innerHTML = `<div class="title">${ok ? '✓ 办理成功' : '! 业务提示'}</div><div>${text}</div>`;
+}
+
+function buildBody() {
+  const body = {
+    patientId: Number(document.getElementById('patient').value),
+    doctorId: Number(document.getElementById('doctor').value),
+    workDate: document.getElementById('date').value,
+    period: Number(document.getElementById('period').value),
+    regType: 1,
+    diagnosis: document.getElementById('diagnosis').value,
+    advice: document.getElementById('advice').value,
+    items: [...document.querySelectorAll('.line-item')].map(el => ({
+      medicineId: Number(el.querySelector('.med').value),
+      quantity: Number(el.querySelector('.qty').value),
+      dosage: '1片/次',
+      usageMethod: '口服，每日两次'
+    }))
+  };
+  return body;
+}
+
+function submit(url, isVisit) {
+  const body = buildBody();
+  if (!isVisit) delete body.items;
+  fetch(API + '/booking/' + url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  }).then(r => r.json().then(res => ({ status: r.status, res })))
+    .then(({ status, res }) => {
+      if (res.code === 200) {
+        const d = res.data || {};
+        let text = `挂号单号：${d.regNo}<br>处方单号：${d.prescNo || '（未开方）'}<br>`
+                 + `号源剩余：${d.availableSource}<br>`
+                 + (d.stockChanges && d.stockChanges.length ? `库存变动：${d.stockChanges.join('；')}` : '');
+        showMsg(true, text);
+      } else {
+        showMsg(false, `${res.message}（HTTP ${status}）`);
+      }
+      loadSchedules(); loadMedicines();
+    }).catch(e => showMsg(false, '网络异常，请稍后重试'));
+}
+
+document.getElementById('doctor').onchange = loadSchedules;
+document.getElementById('date').onchange = loadSchedules;
+document.getElementById('addLine').onclick = addLine;
+document.getElementById('btnVisit').onclick = () => submit('visit', true);
+document.getElementById('btnRegister').onclick = () => submit('register', false);
+document.getElementById('btnRollback').onclick = () => submit('rollback-demo', true);
+
+loadMedicines();
+loadSchedules();
+</script>
+</body>
+</html>

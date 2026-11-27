@@ -37,6 +37,12 @@ public class PrescriptionItem implements Serializable {
     private Long prescriptionId;
 
     /**
+     * 药品，外键（实验三补充，用于开方时扣减库存）
+     */
+    @TableField("medicine_id")
+    private Long medicineId;
+
+    /**
      * 药品名称
      */
     @TableField("drug_name")

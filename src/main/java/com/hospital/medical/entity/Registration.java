@@ -50,6 +50,12 @@ public class Registration implements Serializable {
     private Long doctorId;
 
     /**
+     * 对应排班，外键（实验三补充，用于重复挂号与号源核对）
+     */
+    @TableField("schedule_id")
+    private Long scheduleId;
+
+    /**
      * 挂号时间
      */
     @TableField("reg_time")

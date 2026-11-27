@@ -1,7 +1,9 @@
 package com.hospital.medical.common;
 
+import com.hospital.medical.exception.BizException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -31,6 +33,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public Result<Void> handleDuplicate(DuplicateKeyException e) {
         return Result.fail(409, "数据已存在：业务编号或身份证号不能重复");
+    }
+
+    /** 业务异常：重复挂号、号源已满、库存不足等，转成前端可直接展示的提示 */
+    @ExceptionHandler(BizException.class)
+    public ResponseEntity<Result<Void>> handleBiz(BizException e) {
+        return ResponseEntity.status(e.getCode()).body(Result.fail(e.getCode(), e.getMessage()));
     }
 
     /** 外键约束冲突，例如删除仍有挂号记录的医生 */
