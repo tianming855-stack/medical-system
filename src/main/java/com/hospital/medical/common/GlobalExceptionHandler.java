@@ -62,4 +62,38 @@ public class GlobalExceptionHandler {
     public Result<Void> handleIntegrity(org.springframework.dao.DataIntegrityViolationException e) {
         return Result.fail(409, "数据存在关联记录，无法完成当前操作");
     }
+
+    /**
+     * 实验八补充：请求参数类异常的兜底。
+     *
+     * <p>集成测试发现的问题：缺参数、路径参数类型错误、请求体不是合法 JSON 时，
+     * 原先由 Spring 默认错误页返回 {timestamp,status,error,path}，
+     * 结构与业务响应的 code/message/data 不一致，前端统一解析会拿到 undefined。
+     * 这里统一转成 400 + 标准结构。</p>
+     */
+    @ExceptionHandler({
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.http.converter.HttpMessageNotReadableException.class,
+            jakarta.validation.ConstraintViolationException.class
+    })
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<Void> handleBadRequest(Exception e) {
+        String detail = e.getMessage() == null ? "" : e.getMessage();
+        if (e instanceof org.springframework.web.bind.MissingServletRequestParameterException missing) {
+            detail = "缺少必填参数 " + missing.getParameterName();
+        } else if (e instanceof org.springframework.web.method.annotation.MethodArgumentTypeMismatchException mismatch) {
+            detail = "参数 " + mismatch.getName() + " 类型不正确";
+        } else if (e instanceof org.springframework.http.converter.HttpMessageNotReadableException) {
+            detail = "请求体格式不正确，应为合法 JSON";
+        }
+        return Result.fail(400, "请求参数不合法：" + detail);
+    }
+
+    /** 日期格式错误：例如 workDate=2026-13-45，转成 400 而不是 500 */
+    @ExceptionHandler(java.time.format.DateTimeParseException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<Void> handleDate(java.time.format.DateTimeParseException e) {
+        return Result.fail(400, "日期格式不正确，应为 yyyy-MM-dd：" + e.getParsedString());
+    }
 }

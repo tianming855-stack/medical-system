@@ -48,7 +48,29 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # 实验八：健康、信息、指标、日志级别（运行期可调）、映射与线程快照
+        include: health,info,metrics,loggers,mappings,threaddump
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+  health:
+    diskspace:
+      enabled: false   # 由自定义 HealthIndicator 统一报告磁盘与目录状态
+  info:
+    env:
+      enabled: true
+
+# 实验八：应用信息，/actuator/info 输出，便于发布单与监控面板展示
+info:
+  app:
+    name: 医疗挂号系统
+    version: 0.8.0-EXP8
+    author: 田明（2023400662）
+    course: Java Web 开发 实验八
+    java: 17
+    description: 用户 / 挂号 / 药品 三大微服务 + 单体系统整合优化
 
 # 实验六：缓存、上传与 AI 参数
 medical:
@@ -85,6 +107,17 @@ medical:
       model: gpt-4o-mini
       timeout-seconds: 8
     disclaimer: 本结果由系统规则与公开医学常识生成，仅供就诊参考，不能替代执业医师的诊断，出现急重症请立即前往急诊。
+  # 实验八：医疗数据定时备份与保留策略
+  backup:
+    dir: D:/medical-backup
+    cron: "0 30 2 * * ?"
+    keep-days: 7
+    bin-dir: "C:/Program Files/MySQL/MySQL Server 8.0/bin"
+    host: localhost
+    port: 3306
+    database: medical_system
+    username: medical
+    password: Medical@2026
 
 # 实验四：JWT 认证配置。密钥不少于 32 字节，生产环境改由环境变量注入
 jwt:

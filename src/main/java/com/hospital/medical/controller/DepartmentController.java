@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hospital.medical.cache.HotDataService;
 import com.hospital.medical.common.Result;
+import com.hospital.medical.common.PageGuard;
+import com.hospital.medical.exception.BizException;
 import com.hospital.medical.common.ValidGroups;
 import com.hospital.medical.entity.Department;
 import com.hospital.medical.service.DepartmentService;
@@ -43,6 +45,7 @@ public class DepartmentController {
                                          @RequestParam(required = false) String deptName,
                                          @RequestParam(required = false) String deptCode,
                                          @RequestParam(required = false) Byte status) {
+        PageGuard.check(pageNum, pageSize);
         Page<Department> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<Department> wrapper = new LambdaQueryWrapper<>();
         wrapper.like(StringUtils.hasText(deptName), Department::getDeptName, deptName)
@@ -61,7 +64,7 @@ public class DepartmentController {
     public Result<Department> getById(@PathVariable Long id) {
         Department department = hotDataService.getDepartment(id);
         if (department == null) {
-            return Result.fail(404, "科室不存在");
+            throw new BizException(404, "科室不存在");
         }
         return Result.ok(department);
     }
@@ -84,7 +87,7 @@ public class DepartmentController {
     public Result<Department> update(@PathVariable Long id,
                                      @Validated(ValidGroups.Update.class) @RequestBody Department department) {
         if (departmentService.getById(id) == null) {
-            return Result.fail(404, "科室不存在");
+            throw new BizException(404, "科室不存在");
         }
         department.setId(id);
         departmentService.updateById(department);
@@ -95,9 +98,11 @@ public class DepartmentController {
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         if (!departmentService.removeById(id)) {
-            return Result.fail(404, "科室不存在或已删除");
+            throw new BizException(404, "科室不存在或已删除");
         }
         hotDataService.evictDepartment(id);
         return Result.ok("删除成功", null);
     }
 }
+
+

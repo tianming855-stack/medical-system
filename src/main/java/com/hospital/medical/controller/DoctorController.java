@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hospital.medical.cache.HotDataService;
 import com.hospital.medical.common.Result;
+import com.hospital.medical.common.PageGuard;
+import com.hospital.medical.exception.BizException;
 import com.hospital.medical.common.ValidGroups;
 import com.hospital.medical.entity.Doctor;
 import com.hospital.medical.service.DoctorService;
@@ -44,6 +46,7 @@ public class DoctorController {
                                      @RequestParam(required = false) Long departmentId,
                                      @RequestParam(required = false) String title,
                                      @RequestParam(required = false) Byte status) {
+        PageGuard.check(pageNum, pageSize);
         Page<Doctor> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<Doctor> wrapper = new LambdaQueryWrapper<>();
         wrapper.like(StringUtils.hasText(name), Doctor::getName, name)
@@ -69,7 +72,7 @@ public class DoctorController {
     public Result<Doctor> getById(@PathVariable Long id) {
         Doctor doctor = hotDataService.getDoctor(id);
         if (doctor == null) {
-            return Result.fail(404, "医生不存在");
+            throw new BizException(404, "医生不存在");
         }
         return Result.ok(doctor);
     }
@@ -92,7 +95,7 @@ public class DoctorController {
     public Result<Doctor> update(@PathVariable Long id,
                                  @Validated(ValidGroups.Update.class) @RequestBody Doctor doctor) {
         if (doctorService.getById(id) == null) {
-            return Result.fail(404, "医生不存在");
+            throw new BizException(404, "医生不存在");
         }
         doctor.setId(id);
         doctorService.updateById(doctor);
@@ -103,9 +106,11 @@ public class DoctorController {
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         if (!doctorService.removeById(id)) {
-            return Result.fail(404, "医生不存在或已删除");
+            throw new BizException(404, "医生不存在或已删除");
         }
         hotDataService.evictDoctor(id);
         return Result.ok("删除成功", null);
     }
 }
+
+

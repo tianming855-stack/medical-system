@@ -3,6 +3,7 @@ package com.hospital.medical.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hospital.medical.common.Result;
+import com.hospital.medical.common.PageGuard;
 import com.hospital.medical.common.ValidGroups;
 import com.hospital.medical.entity.Patient;
 import com.hospital.medical.exception.BizException;
@@ -52,6 +53,7 @@ public class PatientController {
                                       @RequestParam(required = false) String patientNo,
                                       @RequestParam(required = false) String phone,
                                       @RequestParam(required = false) Byte gender) {
+        PageGuard.check(pageNum, pageSize);
         Page<Patient> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<Patient> wrapper = new LambdaQueryWrapper<>();
         wrapper.like(StringUtils.hasText(name), Patient::getName, name)
@@ -91,7 +93,7 @@ public class PatientController {
         }
         Patient patient = patientService.getById(id);
         if (patient == null) {
-            return Result.fail(404, "患者不存在");
+            throw new BizException(404, "患者不存在");
         }
         return Result.ok(patient);
     }
@@ -103,7 +105,7 @@ public class PatientController {
         LoginUser user = UserContext.get();
         Patient patient = patientService.getById(user.getRefId());
         if (patient == null) {
-            return Result.fail(404, "患者档案不存在");
+            throw new BizException(404, "患者档案不存在");
         }
         return Result.ok(patient);
     }
@@ -129,7 +131,7 @@ public class PatientController {
     public Result<Patient> update(@PathVariable Long id,
                                   @Validated(ValidGroups.Update.class) @RequestBody Patient patient) {
         if (patientService.getById(id) == null) {
-            return Result.fail(404, "患者不存在");
+            throw new BizException(404, "患者不存在");
         }
         patient.setId(id);
         patientService.updateById(patient);
@@ -141,8 +143,10 @@ public class PatientController {
     @RequireRole(Role.ADMIN)
     public Result<Void> delete(@PathVariable Long id) {
         if (!patientService.removeById(id)) {
-            return Result.fail(404, "患者不存在或已删除");
+            throw new BizException(404, "患者不存在或已删除");
         }
         return Result.ok("删除成功", null);
     }
 }
+
+

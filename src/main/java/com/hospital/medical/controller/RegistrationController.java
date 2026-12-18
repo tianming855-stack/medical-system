@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hospital.medical.common.Result;
+import com.hospital.medical.common.PageGuard;
+import com.hospital.medical.exception.BizException;
 import com.hospital.medical.entity.Registration;
 import com.hospital.medical.mapper.RegistrationMapper;
 import com.hospital.medical.security.LoginUser;
@@ -47,6 +49,7 @@ public class RegistrationController {
             @RequestParam(required = false) String patientName,
             @RequestParam(required = false) Long deptId,
             @RequestParam(required = false) Byte status) {
+        PageGuard.check(pageNum, pageSize);
         Page<RegistrationDetail> page = new Page<>(pageNum, pageSize);
         return Result.ok(registrationMapper.selectDetailPage(page, patientName, deptId, status));
     }
@@ -57,6 +60,7 @@ public class RegistrationController {
                                            @RequestParam(defaultValue = "5") long pageSize,
                                            @RequestParam(required = false) Long patientId,
                                            @RequestParam(required = false) Long doctorId) {
+        PageGuard.check(pageNum, pageSize);
         Page<Registration> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<Registration> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(patientId != null, Registration::getPatientId, patientId)
@@ -97,7 +101,7 @@ public class RegistrationController {
     @RequireRole(Role.ADMIN)
     public Result<Registration> update(@PathVariable Long id, @RequestBody Registration registration) {
         if (registrationService.getById(id) == null) {
-            return Result.fail(404, "挂号记录不存在");
+            throw new BizException(404, "挂号记录不存在");
         }
         registration.setId(id);
         registrationService.updateById(registration);
@@ -108,8 +112,10 @@ public class RegistrationController {
     @RequireRole(Role.ADMIN)
     public Result<Void> delete(@PathVariable Long id) {
         if (!registrationService.removeById(id)) {
-            return Result.fail(404, "挂号记录不存在或已删除");
+            throw new BizException(404, "挂号记录不存在或已删除");
         }
         return Result.ok("删除成功", null);
     }
 }
+
+
