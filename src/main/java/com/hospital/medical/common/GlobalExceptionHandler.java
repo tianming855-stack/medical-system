@@ -1,6 +1,7 @@
 package com.hospital.medical.common;
 
 import com.hospital.medical.exception.BizException;
+import com.hospital.medical.exception.RateLimitException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,7 +36,21 @@ public class GlobalExceptionHandler {
         return Result.fail(409, "数据已存在：业务编号或身份证号不能重复");
     }
 
-    /** 业务异常：重复挂号、号源已满、库存不足等，转成前端可直接展示的提示 */
+    /**
+     * 限流：返回 429，并带 Retry-After 头告诉调用方多久后可以重试，
+     * 这是限流与普通业务失败的区别——它是可恢复的瞬时状态。
+     */
+    @ExceptionHandler(RateLimitException.class)
+    public ResponseEntity<Result<Void>> handleRateLimit(RateLimitException e) {
+        long retrySeconds = Math.max(1, (e.getRetryAfterMillis() + 999) / 1000);
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(retrySeconds))
+                .header("X-RateLimit-Limit", String.valueOf(e.getCapacity()))
+                .header("X-RateLimit-Window", String.valueOf(e.getWindowSeconds()))
+                .body(Result.fail(429, e.getMessage() + "（" + retrySeconds + " 秒后可重试）"));
+    }
+
+    /** 业务异常：重复挂号、号源已满、库存不足、熔断降级等 */
     @ExceptionHandler(BizException.class)
     public ResponseEntity<Result<Void>> handleBiz(BizException e) {
         return ResponseEntity.status(e.getCode()).body(Result.fail(e.getCode(), e.getMessage()));

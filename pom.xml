@@ -11,6 +11,8 @@
         <relativePath/>
     </parent>
 
+    <packaging>${packaging.type}</packaging>
+
     <groupId>com.hospital</groupId>
     <artifactId>medical-system</artifactId>
     <version>0.0.1-SNAPSHOT</version>
@@ -21,7 +23,38 @@
         <java.version>17</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <!-- 默认打可执行 jar；使用 -Pwar 时切换为 war 包 -->
+        <packaging.type>jar</packaging.type>
     </properties>
+
+    <profiles>
+        <!-- 实验七：war 包 profile，外置 Tomcat 10.1 部署时使用 -->
+        <profile>
+            <id>war</id>
+            <properties>
+                <packaging.type>war</packaging.type>
+            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-tomcat</artifactId>
+                    <scope>provided</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <configuration>
+                            <!-- 外置 Tomcat 部署时不把内嵌容器打进包，避免 Servlet API 冲突 -->
+                            <excludeGroupIds>org.apache.tomcat.embed</excludeGroupIds>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
     <dependencies>
         <dependency>
@@ -99,6 +132,19 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- 实验七：AOP（分布式锁、限流切面） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+
+        <!-- 实验七：Redisson 分布式锁，底层复用 spring.data.redis 连接配置 -->
+        <dependency>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson-spring-boot-starter</artifactId>
+            <version>3.27.2</version>
+        </dependency>
+
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
@@ -126,3 +172,4 @@
         </plugins>
     </build>
 </project>
+

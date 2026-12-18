@@ -1,0 +1,83 @@
+# ============================================================
+# 一键部署：MySQL 8 + Redis 7 + 医疗系统应用
+# 使用方式：docker compose up -d --build
+# 访问：http://localhost:8081/api/v1/auth/login
+# ============================================================
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: med-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: Root@2026
+      MYSQL_DATABASE: medical_system
+      MYSQL_USER: medical
+      MYSQL_PASSWORD: Medical@2026
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --default-authentication-plugin=mysql_native_password
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 首次启动自动导入建表与基础数据
+      - ./sql/docker-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "medical", "-pMedical@2026"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [med-net]
+
+  redis:
+    image: redis:7-alpine
+    container_name: med-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [med-net]
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: medical-system:1.0
+    container_name: med-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_USER: medical
+      MYSQL_PASSWORD: Medical@2026
+      REDIS_HOST: redis
+      TZ: Asia/Shanghai
+    volumes:
+      - upload-data:/app/uploads
+      - ./logs:/app/logs
+    ports:
+      - "8081:8081"
+    networks: [med-net]
+
+volumes:
+  mysql-data:
+  redis-data:
+  upload-data:
+
+networks:
+  med-net:
+    driver: bridge

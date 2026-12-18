@@ -1,0 +1,36 @@
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 容器内通过服务名 mysql 访问，密码由 compose 注入的环境变量提供
+    url: jdbc:mysql://${MYSQL_HOST:mysql}:${MYSQL_PORT:3306}/medical_system?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:medical}
+    password: ${MYSQL_PASSWORD:Medical@2026}
+    hikari:
+      maximum-pool-size: 20
+      connection-timeout: 3000
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      database: 0
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 1000ms
+
+server:
+  port: 8081
+
+medical:
+  upload:
+    # 容器内上传目录，通过 volume 挂载持久化
+    dir: /app/uploads
+
+logging:
+  file:
+    name: /app/logs/medical-system.log
+  level:
+    com.hospital.medical: info

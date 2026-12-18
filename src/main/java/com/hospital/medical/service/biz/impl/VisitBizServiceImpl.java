@@ -10,6 +10,8 @@ import com.hospital.medical.entity.Registration;
 import com.hospital.medical.exception.BizException;
 import com.hospital.medical.exception.DuplicateRegistrationException;
 import com.hospital.medical.exception.SimulatedBizException;
+import com.hospital.medical.guard.BookingGuard;
+import com.hospital.medical.lock.DistributedLock;
 import com.hospital.medical.service.DoctorService;
 import com.hospital.medical.service.MedicineService;
 import com.hospital.medical.service.PatientService;
@@ -60,17 +62,27 @@ public class VisitBizServiceImpl implements VisitBizService {
     private PatientService patientService;
     @Resource
     private DoctorService doctorService;
+    @Resource
+    private BookingGuard bookingGuard;
 
+    /**
+     * 仅挂号。实验七在此叠加两层保护：
+     * 1. {@link DistributedLock} 以“医生 + 日期 + 时段”为粒度加 Redisson 锁，
+     *    同一排班的并发请求串行进入临界区，从根上消除“读余量 → 扣余量”的超卖窗口；
+     * 2. {@link BookingGuard} 在外层做熔断与降级，数据库异常累积到阈值即快速失败。
+     */
     @Override
+    @DistributedLock(key = "'schedule:' + #request.doctorId + ':' + #request.workDate + ':' + #request.period")
     @Transactional(rollbackFor = Exception.class)
     public VisitResult registerOnly(VisitRequest request) {
-        return doVisit(request, false);
+        return bookingGuard.protect("挂号", () -> doVisit(request, false));
     }
 
     @Override
+    @DistributedLock(key = "'schedule:' + #request.doctorId + ':' + #request.workDate + ':' + #request.period")
     @Transactional(rollbackFor = Exception.class)
     public VisitResult registerWithPrescription(VisitRequest request) {
-        return doVisit(request, true);
+        return bookingGuard.protect("挂号开方", () -> doVisit(request, true));
     }
 
     @Override

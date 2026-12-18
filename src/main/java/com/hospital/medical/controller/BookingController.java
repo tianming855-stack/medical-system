@@ -5,6 +5,7 @@ import com.hospital.medical.common.Result;
 import com.hospital.medical.entity.DoctorSchedule;
 import com.hospital.medical.entity.Medicine;
 import com.hospital.medical.exception.BizException;
+import com.hospital.medical.guard.RateLimit;
 import com.hospital.medical.security.LoginUser;
 import com.hospital.medical.security.RequireRole;
 import com.hospital.medical.security.Role;
@@ -39,8 +40,9 @@ public class BookingController {
     @Resource
     private MedicineService medicineService;
 
-    /** 查询医生排班与剩余号源 */
+    /** 查询医生排班与剩余号源（高频读接口，套上限流） */
     @GetMapping("/schedules")
+    @RateLimit(name = "schedule-query")
     public Result<List<DoctorSchedule>> schedules(@RequestParam Long doctorId,
                                                   @RequestParam(required = false) String workDate) {
         LocalDate date = workDate == null || workDate.isBlank() ? null : LocalDate.parse(workDate);
@@ -56,6 +58,7 @@ public class BookingController {
 
     /** 仅挂号：校验排班、重复挂号与号源；患者只能为本人挂号 */
     @PostMapping("/register")
+    @RateLimit(name = "booking")
     @RequireRole({Role.ADMIN, Role.DOCTOR, Role.PATIENT})
     public Result<VisitResult> register(@RequestBody VisitRequest request) {
         LoginUser user = UserContext.get();
@@ -83,3 +86,4 @@ public class BookingController {
         return Result.ok(visitBizService.simulateRollback(request));
     }
 }
+

@@ -10,7 +10,7 @@ spring:
     username: medical
     password: Medical@2026
     hikari:
-      maximum-pool-size: 5
+      maximum-pool-size: 20
       connection-timeout: 3000
 
   # 实验六：Redis 缓存（Lettuce 客户端 + 连接池）
@@ -63,6 +63,19 @@ medical:
     max-size: 5242880
     allowed-ext: jpg,jpeg,png,bmp,webp
     url-prefix: /files
+# 实验七：稳定性保护参数（限流 + 熔断降级）
+  guard:
+    rate-limit:
+      enabled: true
+      capacity: 20
+      window-seconds: 10
+    breaker:
+      enabled: true
+      window-size: 20
+      min-calls: 10
+      failure-rate: 0.5
+      open-seconds: 15
+      degrade-message: 挂号服务正在保护中，请 15 秒后重试或改用电话预约（0743-XXXXXXX）
   ai:
     engine: local
     remote:
@@ -83,3 +96,4 @@ jwt:
 logging:
   level:
     com.hospital.medical: debug
+
