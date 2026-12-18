@@ -3,9 +3,11 @@ package com.hospital.medical.config;
 import com.hospital.medical.security.JwtAuthInterceptor;
 import com.hospital.medical.security.RbacInterceptor;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -22,6 +24,24 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Resource
     private RbacInterceptor rbacInterceptor;
+
+    /** 上传根目录，与 UploadProperties.dir 保持一致 */
+    @Value("${medical.upload.dir:D:/medical-uploads}")
+    private String uploadDir;
+
+    /**
+     * 医疗影像静态映射：把 /files/** 映射到上传根目录。
+     * 只暴露文件读取，不允许目录列表；路径由数据库中的 file_url 决定。
+     */
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        String location = uploadDir.replace("\\", "/");
+        if (!location.endsWith("/")) {
+            location = location + "/";
+        }
+        registry.addResourceHandler("/files/**")
+                .addResourceLocations("file:" + location);
+    }
 
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
@@ -60,7 +80,7 @@ public class WebConfig implements WebMvcConfigurer {
     /** 放行清单：登录入口、注销入口、静态页面与健康检查，其余一律需要令牌 */
     private static final String[] STATIC_WHITE_LIST = {
             "/", "/*.html", "/css/**", "/js/**", "/images/**", "/favicon.ico",
-            "/error", "/actuator/**",
+            "/error", "/actuator/**", "/files/**",
             "/api/v1/auth/login", "/api/v1/auth/logout"
     };
 }

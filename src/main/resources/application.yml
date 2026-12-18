@@ -13,6 +13,26 @@ spring:
       maximum-pool-size: 5
       connection-timeout: 3000
 
+  # 实验六：Redis 缓存（Lettuce 客户端 + 连接池）
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      database: 0
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 1000ms
+
+  # 实验六：文件上传限制（应用层再校验一次，防止绕过网关）
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
   type-aliases-package: com.hospital.medical.entity
@@ -29,6 +49,29 @@ management:
     web:
       exposure:
         include: health,info
+
+# 实验六：缓存、上传与 AI 参数
+medical:
+  cache:
+    dept-ttl: 600
+    doctor-ttl: 300
+    null-ttl: 60
+    jitter-ratio: 0.2
+    refresh-cron: "0 */5 * * * ?"
+  upload:
+    dir: D:/medical-uploads
+    max-size: 5242880
+    allowed-ext: jpg,jpeg,png,bmp,webp
+    url-prefix: /files
+  ai:
+    engine: local
+    remote:
+      enabled: false
+      base-url: https://api.openai.com/v1
+      api-key: ""
+      model: gpt-4o-mini
+      timeout-seconds: 8
+    disclaimer: 本结果由系统规则与公开医学常识生成，仅供就诊参考，不能替代执业医师的诊断，出现急重症请立即前往急诊。
 
 # 实验四：JWT 认证配置。密钥不少于 32 字节，生产环境改由环境变量注入
 jwt:

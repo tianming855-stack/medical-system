@@ -2,6 +2,7 @@ package com.hospital.medical.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.hospital.medical.cache.HotDataService;
 import com.hospital.medical.common.Result;
 import com.hospital.medical.common.ValidGroups;
 import com.hospital.medical.entity.Department;
@@ -31,6 +32,10 @@ public class DepartmentController {
     @Resource
     private DepartmentService departmentService;
 
+    /** 热点数据缓存入口：科室列表与详情走 Redis，写操作后失效 */
+    @Resource
+    private HotDataService hotDataService;
+
     /** 分页查询，支持名称模糊、编码模糊、状态过滤 */
     @GetMapping("/page")
     public Result<Page<Department>> page(@RequestParam(defaultValue = "1") long pageNum,
@@ -49,13 +54,12 @@ public class DepartmentController {
 
     @GetMapping("/list")
     public Result<List<Department>> list() {
-        return Result.ok(departmentService.list(
-                new LambdaQueryWrapper<Department>().orderByAsc(Department::getId)));
+        return Result.ok(hotDataService.listDepartments());
     }
 
     @GetMapping("/{id}")
     public Result<Department> getById(@PathVariable Long id) {
-        Department department = departmentService.getById(id);
+        Department department = hotDataService.getDepartment(id);
         if (department == null) {
             return Result.fail(404, "科室不存在");
         }
@@ -72,6 +76,7 @@ public class DepartmentController {
         }
         department.setId(null);
         departmentService.save(department);
+        hotDataService.evictDepartment(department.getId());
         return Result.ok("新增成功", department);
     }
 
@@ -83,6 +88,7 @@ public class DepartmentController {
         }
         department.setId(id);
         departmentService.updateById(department);
+        hotDataService.evictDepartment(id);
         return Result.ok("修改成功", departmentService.getById(id));
     }
 
@@ -91,6 +97,7 @@ public class DepartmentController {
         if (!departmentService.removeById(id)) {
             return Result.fail(404, "科室不存在或已删除");
         }
+        hotDataService.evictDepartment(id);
         return Result.ok("删除成功", null);
     }
 }
